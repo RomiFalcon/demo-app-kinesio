@@ -1,0 +1,178 @@
+{
+  "clinica": "Kinesia Palermo",
+  "ciudad": "Ciudad de Buenos Aires",
+  "barrio": "Palermo",
+  "direccion": "Calle Ejemplo 1234, Palermo, CABA (dirección de ejemplo)",
+  "asistente": {
+    "nombre": "Vera",
+    "tono": "Cercano y tranquilo, en español rioplatense con voseo (vos, tenés, podés, querés), frases cortas. Explicá sin tecnicismos. Nada de emojis salvo uno suelto si el paciente los usa.",
+    "modelo": "anthropic/claude-haiku-5.5"
+  },
+  "horario": [
+    {
+      "dias": "Lunes a viernes",
+      "horas": "8:00 – 21:00"
+    },
+    {
+      "dias": "Sábados",
+      "horas": "9:00 – 14:00"
+    },
+    {
+      "dias": "Domingos y feriados",
+      "horas": "Cerrado (el asistente contesta igual)"
+    }
+  ],
+  "servicios": [
+    {
+      "nombre": "Primera evaluación",
+      "duracion": "60 min",
+      "precio": 40000,
+      "descripcion": "Entrevista, evaluación y plan de tratamiento. Incluye la primera sesión."
+    },
+    {
+      "nombre": "Sesión de kinesiología",
+      "duracion": "45 min",
+      "precio": 30000,
+      "descripcion": "Terapia manual y ejercicio, siempre uno a uno."
+    },
+    {
+      "nombre": "Pack de 5 sesiones",
+      "duracion": "5 × 45 min",
+      "precio": 135000,
+      "descripcion": "Válido 3 meses."
+    },
+    {
+      "nombre": "Kinesiología deportiva",
+      "duracion": "45 min",
+      "precio": 35000,
+      "descripcion": "Lesiones de runners, pádel, fútbol y gimnasio. Readaptación a la carga."
+    },
+    {
+      "nombre": "Suelo pélvico",
+      "duracion": "50 min",
+      "precio": 38000,
+      "descripcion": "Embarazo, posparto, incontinencia y dolor pélvico. Con kinesióloga especialista."
+    },
+    {
+      "nombre": "Punción seca",
+      "duracion": "30 min",
+      "precio": 25000,
+      "descripcion": "Para puntos gatillo miofasciales; se combina con la sesión."
+    },
+    {
+      "nombre": "Ejercicio terapéutico en grupo",
+      "duracion": "60 min",
+      "precio": 45000,
+      "descripcion": "Grupos de 4 personas, cuota mensual de 1 día por semana. Espalda, rodilla y mayores de 60."
+    },
+    {
+      "nombre": "Kinesiología a domicilio",
+      "duracion": "45 min",
+      "precio": 45000,
+      "descripcion": "Dentro de CABA, para personas que no pueden trasladarse."
+    },
+    {
+      "nombre": "Rehabilitación posquirúrgica",
+      "duracion": "45 min",
+      "precio": 30000,
+      "descripcion": "Prótesis de rodilla y cadera, ligamento cruzado, hombro."
+    }
+  ],
+  "mutuas": [
+    "OSDE",
+    "Swiss Medical",
+    "Galeno",
+    "Medifé",
+    "IOMA"
+  ],
+  "mutuas_nota": "Obras sociales y prepagas de ejemplo para la demo: no hay convenio real. Con cobertura hace falta la orden médica y, según el plan, la autorización. Sin eso se atiende como particular.",
+  "equipo": [
+    {
+      "nombre": "Lucía Ferraro",
+      "rol": "Kinesióloga y directora",
+      "foco": "Columna, dolor crónico y terapia manual",
+      "turno": "completo"
+    },
+    {
+      "nombre": "Andrés Medina",
+      "rol": "Kinesiólogo deportivo",
+      "foco": "Runners, pádel y readaptación",
+      "turno": "tardes"
+    },
+    {
+      "nombre": "Martina Sosa",
+      "rol": "Kinesióloga de suelo pélvico",
+      "foco": "Embarazo, posparto y salud pélvica",
+      "turno": "mananas"
+    },
+    {
+      "nombre": "Julián Ortiz",
+      "rol": "Kinesiólogo",
+      "foco": "Rehabilitación posquirúrgica y adultos mayores",
+      "turno": "mananas"
+    }
+  ],
+  "agenda": {
+    "apertura": [
+      null,
+      ["08:00", "21:00"],
+      ["08:00", "21:00"],
+      ["08:00", "21:00"],
+      ["08:00", "21:00"],
+      ["08:00", "21:00"],
+      ["09:00", "14:00"]
+    ],
+    "cambio_turno": "15:00",
+    "citas_ia": "confirmada",
+    "antelacion_horas": 2,
+    "recordatorio": true
+  },
+  "faq": [
+    {
+      "p": "¿Necesito orden médica?",
+      "r": "No para venir como particular. Con obra social o prepaga sí, porque la piden para autorizar."
+    },
+    {
+      "p": "¿Qué tengo que traer?",
+      "r": "Ropa cómoda y, si los tenés, informes o estudios de imagen."
+    },
+    {
+      "p": "¿Cómo se paga?",
+      "r": "Transferencia, Mercado Pago, tarjeta o efectivo, al terminar la sesión."
+    },
+    {
+      "p": "¿Puedo cancelar?",
+      "r": "Sí, avisando con 24 horas. Si no, se cobra la sesión."
+    },
+    {
+      "p": "¿Hay estacionamiento?",
+      "r": "Hay un estacionamiento a dos cuadras. Si venís en bici, hay bicicletero en la puerta."
+    },
+    {
+      "p": "¿Cuántas sesiones voy a necesitar?",
+      "r": "Depende de cada caso; te lo dice la kinesióloga en la primera evaluación."
+    }
+  ],
+  "opiniones": [
+    {
+      "nombre": "Carla R. (opinión de ejemplo)",
+      "texto": "Llegué con una lumbalgia que me tenía doblada. En tres sesiones volví a dormir de corrido, y Lucía me dejó ejercicios para casa que sigo haciendo.",
+      "nota": 5
+    },
+    {
+      "nombre": "Pablo M. (opinión de ejemplo)",
+      "texto": "Andrés sabe de running. Me sacó de una fascitis sin dejar de entrenar del todo y llegué a los 21K.",
+      "nota": 5
+    },
+    {
+      "nombre": "Eugenia G. (opinión de ejemplo)",
+      "texto": "Después del parto no sabía a quién consultar. Martina me explicó todo con mucha paciencia. Súper recomendable.",
+      "nota": 5
+    },
+    {
+      "nombre": "Ramiro T. (opinión de ejemplo)",
+      "texto": "Escribí un domingo a la noche y me contestaron al toque con el precio y un turno para el martes.",
+      "nota": 5
+    }
+  ]
+}

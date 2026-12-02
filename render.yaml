@@ -1,0 +1,37 @@
+# Blueprint de Render: en render.com → New → Blueprint, elegí este repositorio.
+# Las variables con «sync: false» te las pide Render al crear el servicio (no van en git).
+services:
+  - type: web
+    name: kinesia-demo
+    runtime: node
+    # Lo más cerca de Supabase (creá el proyecto de Supabase en East US / North Virginia).
+    region: virginia
+    # Starter: no se duerme y permite el disco donde se guarda la sesión de WhatsApp.
+    plan: starter
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: node --disable-warning=ExperimentalWarning server/index.js
+    healthCheckPath: /healthz
+    disk:
+      name: datos
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: TZ
+        value: America/Argentina/Buenos_Aires
+      # La sesión de WhatsApp (wa-auth) vive en el disco: no se pierde al publicar una versión nueva.
+      - key: DATA_DIR
+        value: /var/data
+      - key: SESSION_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false
+      - key: OPENROUTER_API_KEY
+        sync: false
+      - key: WA_ALLOWED_NUMBERS
+        sync: false
+      - key: DEMO_USER
+        value: recepcion
+      - key: DEMO_PASSWORD
+        sync: false

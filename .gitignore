@@ -1,0 +1,8 @@
+node_modules
+data/
+data-test/
+.env
+server/public/panel
+.taste-skill/chrome-*
+shots/
+.DS_Store
