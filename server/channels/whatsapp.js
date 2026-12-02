@@ -35,6 +35,7 @@ let onIncoming = null;
 let state = { status: 'desconectado', qr: null, phone: null, error: null };
 let starting = false;
 let ignored = 0; // mensajes descartados por el filtro (solo el número de mensajes, nunca quién)
+let failures = 0; // cierres seguidos antes de llegar al QR o a conectar
 
 function setState(patch) {
   state = { ...state, ...patch };
@@ -120,10 +121,16 @@ export async function start({ onMessage } = {}) {
     const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
     let version;
     try {
-      ({ version } = await fetchLatestWaWebVersion());
-    } catch {
+      // Con tope de tiempo: si no responde, Baileys usa su versión por defecto.
+      ({ version } = await Promise.race([
+        fetchLatestWaWebVersion(),
+        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000)),
+      ]));
+    } catch (err) {
+      console.warn(`[whatsapp] no se pudo consultar la versión de WhatsApp Web (${err.message}); uso la de Baileys`);
       version = undefined;
     }
+    console.log(`[whatsapp] conectando (versión ${version ? version.join('.') : 'por defecto'})…`);
     sock = makeWASocket({
       auth,
       version,
@@ -136,16 +143,29 @@ export async function start({ onMessage } = {}) {
 
     sock.ev.on('connection.update', async (u) => {
       if (u.qr) {
+        failures = 0;
+        if (state.status !== 'qr') console.log('[whatsapp] código QR listo para escanear');
         const qr = await QRCode.toDataURL(u.qr, { margin: 1, width: 320 });
         setState({ status: 'qr', qr });
       }
       if (u.connection === 'open') {
+        failures = 0;
+        console.log('[whatsapp] conectado');
         const me = sock?.user?.id ?? '';
         setState({ status: 'conectado', qr: null, phone: me.split('@')[0].split(':')[0], error: null });
       }
       if (u.connection === 'close') {
         const code = u.lastDisconnect?.error?.output?.statusCode;
+        const reason = u.lastDisconnect?.error?.message ?? 'sin detalle';
+        console.warn(`[whatsapp] conexión cerrada: código ${code ?? '?'} (${reason})`);
         sock = null;
+        // Si WhatsApp rechaza la conexión una y otra vez antes de dar el QR, se para y se avisa en el panel
+        // en vez de quedar «Generando código…» para siempre.
+        if (code !== DisconnectReason.restartRequired && state.status === 'conectando' && ++failures >= 5) {
+          failures = 0;
+          setState({ status: 'error', qr: null, error: `WhatsApp rechazó la conexión (código ${code ?? '?'}: ${reason}). Probá de nuevo en unos minutos.` });
+          return;
+        }
         if (code === DisconnectReason.loggedOut) {
           rmSync(AUTH_DIR, { recursive: true, force: true });
           setState({ status: 'desconectado', qr: null, phone: null });
