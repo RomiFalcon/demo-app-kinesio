@@ -20,6 +20,7 @@ interface Settings {
 const WEEK = [[1, 'Lunes'], [2, 'Martes'], [3, 'Miércoles'], [4, 'Jueves'], [5, 'Viernes'], [6, 'Sábado'], [0, 'Domingo']] as const;
 
 const MODELS = [
+  ['nvidia/nemotron-3-ultra-550b-a55b:free', 'Nemotron 3 Ultra (gratis) · más lento y con tope diario'],
   ['anthropic/claude-haiku-5.5', 'Claude Haiku 5.5 · rápido y económico'],
   ['anthropic/claude-sonnet-5.5', 'Claude Sonnet 5.5 · más fino'],
   ['anthropic/claude-opus-5.5', 'Claude Opus 5.5 · el más capaz'],
