@@ -107,7 +107,7 @@ El repositorio trae `render.yaml`, que configura todo:
 1. Subí el código a un repositorio **privado** de GitHub (`.env` y `data/` no se suben).
 2. En [render.com](https://render.com) → **New → Blueprint**, conectá GitHub y elegí el repositorio.
 3. Render te pide los valores que no van en git: `DATABASE_URL` (la de Supabase), `OPENROUTER_API_KEY`, `WA_ALLOWED_NUMBERS` y `DEMO_PASSWORD` (la contraseña del panel publicado). `SESSION_SECRET` lo genera Render solo.
-4. Creá el servicio. Usa el plan **Starter** (unos USD 7 por mes) con un disco de 1 GB en `/var/data`, donde queda la sesión de WhatsApp: no se duerme y no hay que volver a escanear el QR en cada versión nueva.
+4. Creá el servicio. Usa el plan **gratuito**: se duerme a los 15 minutos sin visitas (la primera visita tarda alrededor de un minuto) y no tiene disco, así que **la sesión de WhatsApp se pierde cada vez que se duerme, se reinicia o publicás una versión nueva** (hay que volver a escanear el QR) y, mientras duerme, no recibe WhatsApp ni manda recordatorios. El chat de la web y el panel andan bien. Para un WhatsApp estable: plan Starter (unos USD 7 por mes) con un disco en `/var/data` y la variable `DATA_DIR=/var/data`.
 5. Cuando diga *Live*, entrá a `https://<tu-servicio>.onrender.com/panel` y vinculá WhatsApp desde Asistente. **Antes, desvinculá el de tu computadora** (o apagá la app local): si el mismo WhatsApp queda vinculado a los dos, cada mensaje recibe dos respuestas.
 
 Para cambiar los números permitidos: Render → tu servicio → **Environment** → `WA_ALLOWED_NUMBERS` → guardar (Render reinicia solo).
