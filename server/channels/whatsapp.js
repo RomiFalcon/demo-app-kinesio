@@ -9,6 +9,7 @@
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   isJidBroadcast,
   isJidGroup,
@@ -109,6 +110,28 @@ export function processUpsert({ messages, type }, deliver = onIncoming) {
   return delivered;
 }
 
+// Versión de WhatsApp Web con la que se conecta. Con una versión vieja, WhatsApp corta la conexión
+// con «405 Connection Failure» antes de dar el QR. En servidores como Render la consulta a
+// web.whatsapp.com puede fallar sin avisar (y Baileys devuelve su versión de fábrica, vieja), así que:
+//   1) WA_VERSION en el entorno, si está (por ejemplo 2.3000.1057002372);
+//   2) la versión actual de web.whatsapp.com;
+//   3) la que publica el proyecto Baileys en GitHub;
+//   4) la última que se sabe que funciona.
+const KNOWN_GOOD_VERSION = [2, 3000, 1057002372]; // probada el 2 de diciembre de 2026
+const withTimeout = (p, ms) => Promise.race([p, new Promise((resolve) => setTimeout(() => resolve({ isLatest: false, error: { message: 'timeout' } }), ms))]);
+
+async function waVersion() {
+  const fromEnv = String(process.env.WA_VERSION ?? '').split(/[.,\s]+/).filter(Boolean).map(Number);
+  if (fromEnv.length === 3 && fromEnv.every(Number.isFinite)) return fromEnv;
+  const web = await withTimeout(fetchLatestWaWebVersion(), 8000);
+  if (web.isLatest) return web.version;
+  console.warn(`[whatsapp] no se pudo leer la versión de web.whatsapp.com (${web.error?.message ?? 'sin detalle'})`);
+  const gh = await withTimeout(fetchLatestBaileysVersion(), 8000);
+  const best = gh.isLatest && gh.version[2] > KNOWN_GOOD_VERSION[2] ? gh.version : KNOWN_GOOD_VERSION;
+  if (!gh.isLatest) console.warn(`[whatsapp] tampoco la de GitHub (${gh.error?.message ?? 'sin detalle'})`);
+  return best;
+}
+
 export async function start({ onMessage } = {}) {
   if (onMessage) onIncoming = onMessage;
   if (starting || sock) return publicState();
@@ -119,18 +142,8 @@ export async function start({ onMessage } = {}) {
   }
   try {
     const { state: auth, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-    let version;
-    try {
-      // Con tope de tiempo: si no responde, Baileys usa su versión por defecto.
-      ({ version } = await Promise.race([
-        fetchLatestWaWebVersion(),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 8000)),
-      ]));
-    } catch (err) {
-      console.warn(`[whatsapp] no se pudo consultar la versión de WhatsApp Web (${err.message}); uso la de Baileys`);
-      version = undefined;
-    }
-    console.log(`[whatsapp] conectando (versión ${version ? version.join('.') : 'por defecto'})…`);
+    const version = await waVersion();
+    console.log(`[whatsapp] conectando (versión ${version.join('.')})…`);
     sock = makeWASocket({
       auth,
       version,
