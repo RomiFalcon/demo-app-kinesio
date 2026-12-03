@@ -51,7 +51,8 @@ import {
 } from './agenda.js';
 import { emit, pushMetrics, setIO } from './realtime.js';
 import { publicContact, publicConversation, publicMessage } from './privacy.js';
-import { fullConversation, handleIncoming, hasApiKey, moveStage, previewReply, sendThroughChannel } from './assistant.js';
+import { fullConversation, handleIncoming, hasApiKey, moveStage, previewReply, receiveOrder, sendThroughChannel } from './assistant.js';
+import { getOrderFile, listOrders, reviewOrder } from './orders.js';
 import * as wa from './channels/whatsapp.js';
 import * as cloud from './channels/whatsapp-cloud.js';
 import { cannotSend, cloudEnabled } from './channels/send.js';
@@ -97,7 +98,12 @@ app.set('trust proxy', 1);
 // ---------- WhatsApp oficial: webhook de Meta ----------
 // Va antes que todo lo demás: la firma de Meta se comprueba sobre el cuerpo tal cual llega.
 // Las claves y los mensajes nunca se escriben en los registros.
-const onWhatsApp = (m) => handleIncoming(m).catch((err) => console.error('[whatsapp]', err.message));
+// Fotos y PDF (órdenes médicas) van por receiveOrder: se descargan recién ahí, ya pasado el filtro de números.
+const onWhatsApp = (m) =>
+  (m.media
+    ? receiveOrder({ channel: m.channel, externalId: m.externalId, phone: m.phone, pushName: m.pushName, kind: m.media.kind, filename: m.media.filename, caption: m.text, getBuffer: m.media.download })
+    : handleIncoming(m)
+  ).catch((err) => console.error('[whatsapp]', err.message));
 // En esta demo el WhatsApp oficial (API de Meta) está apagado: solo se usa la conexión por QR.
 // Se vuelve a encender con WA_CLOUD_ENABLED=1 en .env. Apagado, el webhook y su API responden 404.
 const CLOUD_ON = cloudEnabled();
@@ -162,12 +168,13 @@ app.get('/api/me', (req, res) => (req.session.user ? res.json(req.session.user) 
 
 // ---------- Datos del panel ----------
 app.get('/api/bootstrap', requireUser, async (req, res) => {
-  const [metrics, conversations, contacts, appointments, events] = await Promise.all([
+  const [metrics, conversations, contacts, appointments, events, orders] = await Promise.all([
     getMetrics(),
     listConversations(),
     listContacts(),
     listAppointments(),
     listEvents(),
+    listOrders(),
   ]);
   res.json({
     user: req.session.user,
@@ -175,6 +182,7 @@ app.get('/api/bootstrap', requireUser, async (req, res) => {
     conversations: conversations.map(publicConversation),
     contacts: contacts.map(publicContact),
     appointments,
+    orders,
     agenda: agendaConfig(),
     events,
     whatsapp: wa.publicState(),
@@ -395,6 +403,28 @@ app.post('/api/appointments/:id/notify', requireUser, async (req, res) => {
   res.json({ ok: true });
 });
 
+// ---------- Órdenes médicas ----------
+// El archivo solo se ve con sesión del panel; nunca se cachea.
+app.get('/api/orders/:id/file', requireUser, async (req, res) => {
+  const f = await getOrderFile(int(req.params.id));
+  if (!f) return res.status(404).json({ error: 'No existe esa orden' });
+  const ext = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'application/pdf': 'pdf' }[f.mime] ?? 'bin';
+  res.set({
+    'Content-Type': f.mime,
+    'Content-Disposition': `inline; filename="orden-${int(req.params.id)}.${ext}"`,
+    'Cache-Control': 'private, no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  res.send(f.data);
+});
+
+app.post('/api/orders/:id/review', requireUser, async (req, res) => {
+  const status = String(req.body?.status ?? '');
+  const r = await reviewOrder(int(req.params.id), status, { note: req.body?.note, actor: actorOf(req), notify: req.body?.notify !== false });
+  if (!r.ok) return res.status(r.motivo === 'No existe esa orden' ? 404 : 400).json({ error: r.motivo });
+  res.json({ order: r.order, warning: r.warning });
+});
+
 // ---------- Asistente ----------
 app.get('/api/settings', requireUser, (req, res) => res.json({ settings: getSettings(), hasApiKey: hasApiKey() }));
 
@@ -514,6 +544,37 @@ app.get('/api/public/chat', async (req, res) => {
     messages: conv ? (await getMessages(conv.id)).map(({ author, author_name, text, created_at }) => ({ author, authorName: author_name, text, created_at })) : [],
     agent: conv?.mode === 'humano' ? conv.handled_by : null,
   });
+});
+
+// Chat de la web: el paciente adjunta la orden médica (foto o PDF, hasta 8 MB).
+app.post('/api/public/orden', express.raw({ type: () => true, limit: '9mb' }), async (req, res) => {
+  const visitor = String(req.query.visitor ?? '');
+  if (!VISITOR_RE.test(visitor)) return res.status(400).json({ error: 'Falta el chat' });
+  const ip = clientIp(req.headers, req.socket.remoteAddress);
+  const byIp = allowIpMessage(ip);
+  if (!byIp.ok) return res.status(429).json({ error: `Mandaste muchos mensajes seguidos. Esperá ${waitText(byIp.retryMs)}.` });
+  if (!(await findWebContact(visitor))) {
+    const fresh = allowNewConversation(ip);
+    if (!fresh.ok) return res.status(429).json({ error: `Se abrieron muchas conversaciones desde tu conexión. Esperá ${waitText(fresh.retryMs)}.` });
+  }
+  const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+  const filename = (() => {
+    try {
+      return decodeURIComponent(String(req.get('x-filename') ?? '')).slice(0, 120) || null;
+    } catch {
+      return null;
+    }
+  })();
+  const kind = body.toString('latin1', 0, 5) === '%PDF-' ? 'PDF' : 'foto';
+  const r = await receiveOrder({ channel: 'web', externalId: visitor, kind, filename, getBuffer: async () => body });
+  if (r.blocked) return res.status(429).json({ error: `Mandaste muchos archivos seguidos. Esperá ${waitText(r.retryMs)}.` });
+  if (!r.ok) return res.status(400).json({ error: r.motivo });
+  res.json({ ok: true });
+});
+// Archivo de más de 9 MB: Express corta antes y se contesta claro.
+app.use('/api/public/orden', (err, req, res, next) => {
+  if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'El archivo pesa más de 8 MB.' });
+  next(err);
 });
 
 // ---------- Sockets ----------

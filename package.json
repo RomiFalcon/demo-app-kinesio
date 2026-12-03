@@ -8,8 +8,10 @@
     "dev": "concurrently -k -n server,panel -c blue,green \"node --watch-path=server --disable-warning=ExperimentalWarning server/index.js\" \"vite --config panel/vite.config.ts\"",
     "build": "vite build --config panel/vite.config.ts",
     "start": "npm run build && node --disable-warning=ExperimentalWarning server/index.js",
-    "test": "node --test test/wa-allowlist.test.js",
+    "test": "node --test test/wa-allowlist.test.js test/orders.test.js",
     "db:local": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/db-local.ps1",
+    "probar:conexion": "node scripts/probar-conexion.js",
+    "prueba:ordenes": "node --disable-warning=ExperimentalWarning scripts/prueba-ordenes.js",
     "prueba:turnos": "node --disable-warning=ExperimentalWarning scripts/prueba-turnos.js",
     "seed": "node --disable-warning=ExperimentalWarning server/seed.js",
     "migrar-sqlite": "node --disable-warning=ExperimentalWarning server/migrar-desde-sqlite.js"

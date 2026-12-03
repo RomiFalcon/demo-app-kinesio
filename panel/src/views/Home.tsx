@@ -1,4 +1,5 @@
 import { useState, type CSSProperties } from 'react';
+import { OrderCard, usePendingOrders } from '../orders';
 import { api, apptWhen, openAppointmentDialog, pushToast, setState, useStore, type Appointment } from '../store';
 import { navigate } from '../App';
 import { ChannelBadge, Icon, STAGES, STAGE_LABEL, Tag, formatSeconds, timeAgo } from '../ui';
@@ -89,7 +90,8 @@ const greeting = () => { const h = new Date().getHours(); return h < 6 ? 'Buenas
 export default function Home() {
   const m = useStore((s) => s.metrics);
   const appts = useStore((s) => s.appointments);
-  const [tab, setTab] = useState<'hoy' | 'pendientes'>('hoy');
+  const [tab, setTab] = useState<'hoy' | 'pendientes' | 'ordenes'>('hoy');
+  const pendingOrders = usePendingOrders();
   const events = useStore((s) => s.events);
   const demoRunning = useStore((s) => s.demoRunning);
   const hasApiKey = useStore((s) => s.hasApiKey);
@@ -149,10 +151,15 @@ export default function Home() {
             <div className="segmented" role="tablist" aria-label="Turnos">
               <button role="tab" aria-selected={tab === 'hoy'} className={tab === 'hoy' ? 'is-active' : ''} onClick={() => setTab('hoy')}>Turnos de hoy · {todayList.length}</button>
               <button role="tab" aria-selected={tab === 'pendientes'} className={tab === 'pendientes' ? 'is-active' : ''} onClick={() => setTab('pendientes')}>Por confirmar · {pending.length}</button>
+              <button role="tab" aria-selected={tab === 'ordenes'} className={tab === 'ordenes' ? 'is-active' : ''} onClick={() => setTab('ordenes')}>Órdenes · {pendingOrders.length}</button>
             </div>
             <button className="link" onClick={() => navigate('agenda')}>Abrir la agenda <Icon name="arrow" size={12} /></button>
           </div>
-          {tab === 'hoy' ? (
+          {tab === 'ordenes' ? (
+            pendingOrders.length === 0 ? <p className="empty">No hay órdenes médicas por revisar.</p> : (
+              <div className="orders">{pendingOrders.slice(0, 8).map((o) => <OrderCard key={o.id} order={o} showName />)}</div>
+            )
+          ) : tab === 'hoy' ? (
             todayList.length === 0 ? <p className="empty">Hoy no hay turnos en la agenda.</p> : (
               <>
                 {nextUp && <p className="next-up"><Icon name="clock" size={14} /> Siguiente: <b>{nextUp.name}</b> a las {nextUp.starts_at!.slice(11, 16)} con {firstName(nextUp.therapist)}</p>}

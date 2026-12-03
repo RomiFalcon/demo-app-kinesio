@@ -56,15 +56,27 @@ $envFile = Join-Path $root '.env'
 $appPass = $null
 
 if ($ready -ne 't') {
-  Say 'Aplicando el esquema (las mismas migraciones que en Supabase)...'
   # Lo que Supabase trae de fabrica y un Postgres comun no: el esquema "extensions" y los roles anon/authenticated.
   Psql "create schema if not exists extensions; do `$`$ begin if not exists (select 1 from pg_roles where rolname='anon') then create role anon nologin; end if; if not exists (select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if; end `$`$;" | Out-Null
-  foreach ($f in Get-ChildItem (Join-Path $root 'supabase\migrations') -Filter *.sql | Sort-Object Name) {
-    docker cp $f.FullName "${name}:/tmp/$($f.Name)" | Out-Null
-    docker exec $name psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f "/tmp/$($f.Name)" | Out-Null
-    if ($LASTEXITCODE -ne 0) { throw "Fallo la migracion $($f.Name)" }
-    Say "  ok $($f.Name)"
-  }
+}
+
+# Migraciones: se anota cuales ya se aplicaron (tabla interna de la base local) y se aplican solo las nuevas.
+# Una base local creada antes de esta tabla ya tenia las dos primeras.
+Psql "create table if not exists public._migraciones_locales (nombre text primary key, aplicada timestamptz not null default now());" | Out-Null
+if ($ready -eq 't') {
+  Psql "insert into public._migraciones_locales (nombre) values ('20261118190000_esquema_clinica.sql'), ('20261120190000_whatsapp_oficial.sql') on conflict do nothing;" | Out-Null
+}
+foreach ($f in Get-ChildItem (Join-Path $root 'supabase\migrations') -Filter *.sql | Sort-Object Name) {
+  $done = Psql "select 1 from public._migraciones_locales where nombre = '$($f.Name)'"
+  if ($done -eq '1') { continue }
+  docker cp $f.FullName "${name}:/tmp/$($f.Name)" | Out-Null
+  docker exec $name psql -U postgres -d postgres -v ON_ERROR_STOP=1 -q -f "/tmp/$($f.Name)" | Out-Null
+  if ($LASTEXITCODE -ne 0) { throw "Fallo la migracion $($f.Name)" }
+  Psql "insert into public._migraciones_locales (nombre) values ('$($f.Name)');" | Out-Null
+  Say "  aplicada $($f.Name)"
+}
+
+if ($ready -ne 't') {
   $appPass = -join ((48..57) + (97..122) | Get-Random -Count 32 | ForEach-Object { [char]$_ })
   Psql "alter role clinica_app with login password '$appPass';" | Out-Null
 }

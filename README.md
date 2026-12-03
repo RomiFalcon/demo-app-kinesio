@@ -89,6 +89,16 @@ npm test
 
 Después, en **Asistente → WhatsApp por QR**, tocá «Mostrar código QR» y escanealo desde WhatsApp → ⋮ (Android) o Configuración (iPhone) → Dispositivos vinculados. La sesión se guarda en `data/wa-auth` y se reconecta sola. No es la API oficial: volumen normal y nada de envíos masivos.
 
+## Órdenes médicas
+
+El paciente puede mandar la **orden médica** como foto (JPG, PNG o WebP) o PDF de hasta 8 MB, por WhatsApp o con el clip del chat de la web. En el panel aparece en **Inicio → Órdenes**, en la conversación y en la ficha del turno: **Autorizar** confirma el turno y le avisa al paciente por su canal; **Rechazar** le pide un motivo y también le avisa.
+
+- La foto de un número que no está en `WA_ALLOWED_NUMBERS` ni se descarga.
+- La IA nunca ve el archivo: solo sabe que llegó una orden.
+- El archivo se ve solo con sesión del panel (`/api/orders/:id/file`).
+- La tabla está en `supabase/migrations/20261203120000_ordenes_medicas.sql`: en Supabase hay que correrla en el SQL Editor (no borra nada). En la base local de Docker, `npm run db:local` aplica solo las migraciones nuevas.
+- Prueba de punta a punta: `npm run prueba:ordenes` (con la app encendida).
+
 ## Mostrarla
 
 1. Abrí la web y el panel en dos ventanas, una al lado de la otra.

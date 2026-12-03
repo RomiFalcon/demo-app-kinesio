@@ -26,6 +26,9 @@ export const emit = {
   appointment: (appt) => toPanel('appointment:new', appt),
   appointmentUpdated: (appt) => toPanel('appointment:updated', appt),
   agendaConfig: (config) => toPanel('agenda:config', config),
+  // Órdenes médicas: solo los datos, nunca el archivo (el panel lo pide aparte, con sesión).
+  order: (o) => toPanel('order:new', o),
+  orderUpdated: (o) => toPanel('order:updated', o),
   metrics: (m) => toPanel('metrics:updated', m),
 };
 

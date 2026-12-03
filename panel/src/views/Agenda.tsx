@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent } from 'react';
+import { ContactOrders } from '../orders';
 import { api, apptWhen, openAppointmentDialog, pushToast, useStore, type Appointment, type TeamMember } from '../store';
 import { navigate } from '../App';
 import { Avatar, ChannelBadge, Icon, Tag, timeAgo, channelName } from '../ui';
@@ -73,6 +74,7 @@ function AppointmentDetail({ a, justMoved, onNotified }: { a: Appointment; justM
         {a.reason && <div><dt>Motivo</dt><dd>{a.reason}</dd></div>}
         {a.notes && <div><dt>Notas internas</dt><dd>{a.notes}</dd></div>}
       </dl>
+      <ContactOrders contactId={a.contact_id} />
       <p className="appt-detail__source">
         <Icon name={a.source === 'ia' ? 'bot' : 'hand'} size={13} />
         {a.source === 'ia' ? `La agendó ${a.booked_by ?? 'el asistente'} por ${channelName(a.channel, 'la web')}` : `La agendó ${a.booked_by ?? 'la recepción'}`} · {timeAgo(a.created_at)}

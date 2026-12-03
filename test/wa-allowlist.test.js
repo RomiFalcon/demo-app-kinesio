@@ -141,3 +141,48 @@ test('WhatsApp oficial apagado por defecto: no envía a nadie', async () => {
   assert.match(await send.cannotSend(c), /desactivado/);
   await assert.rejects(send.sendThroughChannel(c, 'hola'), /desactivado/);
 });
+
+// ---------- Órdenes médicas (fotos y PDF) ----------
+const img = (remoteJid, extra = {}) => ({
+  key: { remoteJid, fromMe: false, ...extra },
+  message: { imageMessage: { mimetype: 'image/jpeg', fileLength: 120000, caption: 'mi orden' } },
+  pushName: 'Prueba',
+});
+const doc = (remoteJid, mimetype, fileLength = 50000) => ({
+  key: { remoteJid, fromMe: false },
+  message: { documentMessage: { mimetype, fileLength, fileName: 'orden.pdf' } },
+  pushName: 'Prueba',
+});
+
+test('órdenes: una foto de un número NO permitido no se entrega ni se descarga', () => {
+  setList(PERMITIDO);
+  const delivered = [];
+  wa.processUpsert({ type: 'notify', messages: [img(jid(NO_PERMITIDO)), img(lid)] }, (m) => delivered.push(m));
+  assert.equal(delivered.length, 0);
+});
+
+test('órdenes: foto y PDF de un número permitido llegan como archivo (sin descargarse todavía)', () => {
+  setList(PERMITIDO);
+  const delivered = [];
+  wa.processUpsert(
+    { type: 'notify', messages: [img(jid(PERMITIDO)), doc(jid(PERMITIDO), 'application/pdf'), doc(jid(PERMITIDO), 'application/msword')] },
+    (m) => delivered.push(m),
+  );
+  assert.equal(delivered.length, 3);
+  assert.equal(delivered[0].media.kind, 'foto');
+  assert.equal(delivered[0].text, 'mi orden');
+  assert.equal(typeof delivered[0].media.download, 'function');
+  assert.equal(delivered[1].media.kind, 'PDF');
+  // Un Word no se acepta: llega solo como aviso de texto, sin archivo.
+  assert.equal(delivered[2].media, undefined);
+  assert.match(delivered[2].text, /no es foto ni PDF/);
+});
+
+test('órdenes: un archivo de más de 8 MB no se descarga', async () => {
+  setList(PERMITIDO);
+  const delivered = [];
+  wa.__setTestSocket(fakeSocket());
+  wa.processUpsert({ type: 'notify', messages: [doc(jid(PERMITIDO), 'application/pdf', 9 * 1024 * 1024)] }, (m) => delivered.push(m));
+  await assert.rejects(delivered[0].media.download(), /8 MB/);
+  wa.__setTestSocket(null);
+});

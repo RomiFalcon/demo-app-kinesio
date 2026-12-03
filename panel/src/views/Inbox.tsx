@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { ContactOrders } from '../orders';
 import { api, loadMessages, openAppointmentDialog, pushToast, setState, useStore, type Contact, type Conversation } from '../store';
 import { ContactAppointments } from '../appointments';
 import { navigate } from '../App';
@@ -54,6 +55,7 @@ function ContactPanel({ contact }: { contact: Contact }) {
         {contact.tags.length ? <Tags tags={contact.tags} max={8} /> : <span className="muted small">Sin etiquetas todavía</span>}
       </div>
       <ContactAppointments contactId={contact.id} />
+      <ContactOrders contactId={contact.id} />
       <div className="profile__block">
         <label className="label" htmlFor="stage-select">Etapa</label>
         <select id="stage-select" className="select" value={contact.stage} onChange={(e) => setStage(e.target.value)}>

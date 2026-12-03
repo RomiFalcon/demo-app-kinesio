@@ -77,6 +77,10 @@
   textarea:focus { outline: none; border-color: var(--c-accent); box-shadow: 0 0 0 3px var(--c-accent-soft); }
   .send { width: 44px; height: 44px; flex: none; border: 0; border-radius: 12px; background: var(--c-accent); color: var(--c-paper); cursor: pointer; display: grid; place-items: center; transition: transform .1s, opacity .15s; }
   .send:disabled { opacity: .45; cursor: default; }
+  .attach { width: 44px; height: 44px; flex: none; border: 1px solid var(--c-line); border-radius: 12px; background: transparent; color: var(--c-ink); cursor: pointer; display: grid; place-items: center; }
+  .attach:hover { background: var(--c-surface); }
+  .attach:disabled { opacity: .45; cursor: default; }
+  .msg.file { font-style: italic; }
   .send:not(:disabled):active { transform: scale(.96); }
   .foot { padding: 0 16px 10px; font-size: 11.5px; color: var(--c-muted); text-align: center; }
   :focus-visible { outline: 2px solid var(--c-accent); outline-offset: 2px; }
@@ -115,11 +119,13 @@
     '<header><span class="mark" aria-hidden="true">K</span><div class="who"><strong class="name">Vera</strong>' +
     '<span><i aria-hidden="true"></i> Contesta al toque, de día y de noche</span></div>' +
     '<button class="close" type="button" aria-label="Cerrar el chat"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg></button></header>' +
-    '<a class="wa" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9e55" d="M12.04 2a9.9 9.9 0 0 0-8.5 14.96L2 22l5.2-1.5A9.9 9.9 0 1 0 12.04 2Zm5.8 14.07c-.24.68-1.4 1.3-1.93 1.38-.5.07-1.13.1-1.82-.12a16.6 16.6 0 0 1-1.65-.61c-2.9-1.25-4.8-4.17-4.94-4.36-.15-.2-1.18-1.57-1.18-3 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.78-.36h.56c.18 0 .42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.2-.14.31-.29.48l-.43.5c-.14.15-.3.3-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.3 2.35 1.45.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.2-.29.39-.24.65-.14.27.1 1.7.8 1.99.95.29.14.48.22.55.34.07.12.07.68-.17 1.36Z"/></svg><span>¿Prefieres WhatsApp? Escríbenos por ahí</span></a>' +
+    '<a class="wa" hidden target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#1f9e55" d="M12.04 2a9.9 9.9 0 0 0-8.5 14.96L2 22l5.2-1.5A9.9 9.9 0 1 0 12.04 2Zm5.8 14.07c-.24.68-1.4 1.3-1.93 1.38-.5.07-1.13.1-1.82-.12a16.6 16.6 0 0 1-1.65-.61c-2.9-1.25-4.8-4.17-4.94-4.36-.15-.2-1.18-1.57-1.18-3 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.78-.36h.56c.18 0 .42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.2-.14.31-.29.48l-.43.5c-.14.15-.3.3-.13.6.17.29.76 1.25 1.63 2.03 1.12 1 2.06 1.3 2.35 1.45.29.15.46.12.63-.07.17-.2.73-.85.92-1.14.2-.29.39-.24.65-.14.27.1 1.7.8 1.99.95.29.14.48.22.55.34.07.12.07.68-.17 1.36Z"/></svg><span>¿Preferís WhatsApp? Escribinos por ahí</span></a>' +
     '<div class="agent" hidden></div>' +
     '<div class="body" aria-live="polite"></div>' +
     '<div class="suggest"></div>' +
-    '<form><label style="position:absolute;left:-9999px" for="noray-input">Escribí tu mensaje</label>' +
+    '<form><button class="attach" type="button" aria-label="Adjuntar la orden médica (foto o PDF)" title="Adjuntar la orden médica (foto o PDF)"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11.5-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/></svg></button>' +
+    '<input class="file" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" hidden>' +
+    '<label style="position:absolute;left:-9999px" for="noray-input">Escribí tu mensaje</label>' +
     '<textarea id="noray-input" rows="1" placeholder="Escribí tu pregunta…"></textarea>' +
     '<button class="send" type="submit" aria-label="Enviar" disabled><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 12 20 4l-6 16-2.5-6.5z"/></svg></button></form>' +
     '<div class="foot">Asistente virtual de una demo. No da diagnósticos: eso lo evalúa tu kinesiólogo. Emergencias: 107 (SAME) o 911.</div>';
@@ -171,7 +177,11 @@
         sm.textContent = (m.authorName || 'Recepción') + ' · recepción';
         n.appendChild(sm);
       }
-      n.appendChild(document.createTextNode(m.text));
+      // Órdenes médicas: el servidor guarda un aviso entre corchetes; acá se muestra prolijo.
+      var text = m.text || '';
+      if (/^\[Orden médica enviada/.test(text)) { text = '📎 Orden médica enviada'; n.className += ' file'; }
+      else if (/^\[Mandó un archivo/.test(text)) { text = '📎 Archivo no válido'; n.className += ' file'; }
+      n.appendChild(document.createTextNode(text));
       body.appendChild(n);
     });
     if (state.typing) body.appendChild(el('div', { class: 'typing', 'aria-label': 'Escribiendo' }, '<span></span><span></span><span></span>'));
@@ -258,6 +268,43 @@
     autosize();
     render();
   }
+
+  // Orden médica: foto (JPG, PNG, WebP) o PDF de hasta 8 MB. Se manda aparte del chat, por HTTP.
+  var MAX_FILE = 8 * 1024 * 1024;
+  var fileInput = $('.file'), attachBtn = $('.attach');
+  function sendFile(file) {
+    if (!file) return;
+    if (['image/jpeg', 'image/png', 'image/webp', 'application/pdf'].indexOf(file.type) < 0) {
+      state.messages.push({ author: 'ia', text: 'Solo se pueden mandar fotos (JPG, PNG o WebP) o PDF.' });
+      return render();
+    }
+    if (file.size > MAX_FILE) {
+      state.messages.push({ author: 'ia', text: 'El archivo pesa más de 8 MB. Probá con una foto más liviana.' });
+      return render();
+    }
+    var pending = { author: 'paciente', text: '📎 Enviando la orden médica…' };
+    state.messages.push(pending);
+    attachBtn.disabled = true;
+    render();
+    fetch('/api/public/orden?visitor=' + encodeURIComponent(visitorId), {
+      method: 'POST',
+      headers: { 'Content-Type': file.type, 'X-Filename': encodeURIComponent(file.name || '') },
+      body: file,
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok, d: d }; });
+    }).then(function (res) {
+      if (res.ok) pending.text = '[Orden médica enviada]';
+      else {
+        state.messages.splice(state.messages.indexOf(pending), 1);
+        state.messages.push({ author: 'ia', text: (res.d && res.d.error) || 'No se pudo mandar el archivo. Probá de nuevo.' });
+      }
+    }).catch(function () {
+      state.messages.splice(state.messages.indexOf(pending), 1);
+      state.messages.push({ author: 'ia', text: 'No hay conexión en este momento. Intentá de nuevo en unos segundos.' });
+    }).then(function () { attachBtn.disabled = false; fileInput.value = ''; render(); });
+  }
+  attachBtn.addEventListener('click', function () { fileInput.click(); });
+  fileInput.addEventListener('change', function () { sendFile(fileInput.files && fileInput.files[0]); });
 
   function autosize() {
     input.style.height = 'auto';

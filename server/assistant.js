@@ -16,6 +16,7 @@ import { moveStage } from './stage.js';
 import { sendThroughChannel, setChannelTyping } from './channels/send.js';
 import { fallbackTurn } from './fallback.js';
 import { allowAiReply, allowPersonMessage, take, waitText } from './limits.js';
+import { ordersSummary, saveOrder } from './orders.js';
 import {
   addDays,
   bookAppointment,
@@ -105,6 +106,7 @@ export async function buildSystemPrompt(s, contact) {
     .join('; ');
   const pendiente = s.agenda?.citas_ia === 'pendiente';
   const citas = await appointmentsFor(contact);
+  const ordenes = await ordersSummary(contact.id);
 
   return `Sos ${s.asistente.nombre}, la asistente de ${s.clinica}, un centro de kinesiología en ${s.barrio} (${s.ciudad}, Argentina). Atendés a pacientes por ${contact.channel === 'whatsapp' || contact.channel === 'whatsapp_oficial' ? 'WhatsApp' : 'el chat de la web'}, de día y de noche. Es una demo: el centro, el equipo y los precios son de ejemplo.
 
@@ -126,6 +128,7 @@ Respondé SIEMPRE en el idioma en el que te escribe la persona. En español, us�
 5. Cada vez que aprendas algo de la persona, llamá a "actualizar_contacto" (nombre, motivo, desde cuándo, urgencia y 1–4 etiquetas cortas como "Dolor lumbar", "Cervicalgia", "Deportista", "Suelo pélvico", "Posquirúrgico", "Cobertura OSDE", "Urgente", "Precios"). Las etiquetas que mandes reemplazan a las anteriores: incluí las que sigan valiendo.
 6. Usá "mover_etapa" con "interesado" si pregunta por un tratamiento o precio o cuenta su caso, o "paciente" si dice que ya es paciente del centro. Los turnos mueven la tarjeta solos.
 7. Pagos: transferencia, Mercado Pago, tarjeta o efectivo, al terminar la sesión. No cobrás nada por el chat ni pedís datos de tarjetas o cuentas.
+8. Orden médica: si la persona se atiende con obra social o prepaga, pedile que mande por este mismo chat una foto o un PDF de la orden médica${contact.channel === 'web' ? ' (con el botón del clip, al lado de donde escribe)' : ''}. Cuando en la conversación aparezca «[Orden médica enviada…]», agradecele, decile que la recibimos y que el centro la revisa y le avisa por acá cuando esté autorizada. Si su turno figura «por confirmar», aclarale que se confirma cuando se autorice la orden; si ya está confirmado, no digas que depende de la orden. Nunca describas ni opines sobre lo que dice la orden (no la ves). Si aparece «[Mandó un archivo que no se pudo guardar…]», explicale el motivo y pedile que lo mande de nuevo como foto o PDF de hasta 8 MB.
 
 ## Lo que NUNCA hacés
 - Nunca das diagnósticos, ni decís qué lesión puede ser, ni recomendás medicamentos, ejercicios concretos o estudios. Si te lo piden, explicá con amabilidad en una frase que eso lo evalúa el kinesiólogo en la primera consulta, y ofrecele el turno para esa evaluación. No dar diagnóstico nunca es motivo para no dar turno.
@@ -138,6 +141,7 @@ Fechas de los próximos días (para las herramientas usá siempre el formato AAA
 ${nextDays()}
 Lo que ya sabemos de esta persona: ${known}.
 Sus turnos: ${citas}.
+Sus órdenes médicas (de la más nueva a la más vieja): ${ordenes}.
 
 ## Información del centro
 Dirección: ${s.direccion}
@@ -552,9 +556,9 @@ async function aiTurn(conversationId, contactId) {
 const queues = new Map(); // una respuesta cada vez por conversación
 const timers = new Map();
 
-export async function handleIncoming({ channel, externalId, text, phone = null, pushName = null, scripted = null }) {
+export async function handleIncoming({ channel, externalId, text, phone = null, pushName = null, scripted = null, counted = false }) {
   // Límite por persona (los pacientes simulados de la demo no cuentan).
-  if (!scripted) {
+  if (!scripted && !counted) {
     const lim = allowPersonMessage(channel, externalId);
     if (!lim.ok) {
       console.warn(`[límites] mensajes bloqueados de ${channel}:${String(externalId).slice(0, 8)}… durante ${waitText(lim.retryMs)}`);
@@ -595,8 +599,49 @@ export async function handleIncoming({ channel, externalId, text, phone = null, 
   return { conversationId: conv.id, contactId: contact.id };
 }
 
+// ---------- Órdenes médicas (foto o PDF por WhatsApp o por el chat de la web) ----------
+// getBuffer descarga el archivo: se llama recién acá, después del filtro de números y de los límites.
+// La IA nunca recibe el archivo: solo un aviso en la conversación («[Orden médica enviada…]»).
+export async function receiveOrder({ channel, externalId, phone = null, pushName = null, kind = 'foto', filename = null, caption = null, getBuffer }) {
+  const lim = allowPersonMessage(channel, externalId);
+  if (!lim.ok) return { blocked: true, retryMs: lim.retryMs };
+  const perHour = take([[`orden:${channel}:${externalId}`, 6, 3600e3]]);
+  if (!perHour.ok) return { blocked: true, retryMs: perHour.retryMs };
+
+  const { contact, created } = await findOrCreateContact({ channel, externalId, phone, name: null });
+  if (phone && !contact.phone) await updateContact(contact.id, { phone });
+  if (created) {
+    emit.event(
+      await addEvent({
+        type: 'contact',
+        contactId: contact.id,
+        text: `Nuevo contacto por ${{ whatsapp: 'WhatsApp', whatsapp_oficial: 'WhatsApp oficial' }[channel] ?? 'la web'}${pushName ? ` (${pushName})` : ''}`,
+      }),
+    );
+    emit.contact(contact);
+  }
+
+  let saved;
+  try {
+    saved = await saveOrder({ contactId: contact.id, channel, buffer: await getBuffer(), filename });
+  } catch (err) {
+    saved = { ok: false, motivo: err.message };
+  }
+  const note = saved.ok
+    ? `[Orden médica enviada (${kind})]${caption ? ` ${caption}` : ''}`
+    : `[Mandó un archivo que no se pudo guardar: ${saved.motivo}]`;
+  // Se suma a la conversación como un mensaje más del paciente y contesta Vera (o queda para la recepción).
+  // No vuelve a contar el límite por persona: ya se contó arriba.
+  const r = await handleIncoming({ channel, externalId, phone, pushName, text: note, counted: true });
+  return { ...r, ok: saved.ok, motivo: saved.motivo ?? null, orderId: saved.order?.id ?? null };
+}
+
 async function reply(conversationId, contactId, scripted) {
   if ((await getConversation(conversationId)).mode !== 'ia') return;
+  // Si mientras tanto ya le contestó alguien (por ejemplo, un aviso de la recepción al revisar la orden),
+  // el último mensaje del paciente ya tiene respuesta: Vera no repite (y el modelo no acepta una
+  // conversación que termina en un mensaje que no es del paciente).
+  if ((await getMessages(conversationId)).at(-1)?.author !== 'paciente') return;
   let contact = await getContact(contactId);
   await setTyping(contact, conversationId, true);
   let text = null;

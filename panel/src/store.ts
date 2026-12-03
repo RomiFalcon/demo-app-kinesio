@@ -48,6 +48,12 @@ export interface WaCloudState {
   warnings?: string[]; connected_at?: string | null; last_inbound_at?: string | null; error?: string | null; graph_version?: string;
 }
 export interface WaState { status: 'desconectado' | 'conectando' | 'qr' | 'conectado' | 'error'; qr: string | null; phone_masked: string | null; error: string | null; allowed_count?: number; ignored?: number }
+// Orden médica que mandó un paciente (foto o PDF). El archivo se pide aparte: /api/orders/:id/file.
+export interface Order {
+  id: number; contact_id: number; appointment_id: number | null; channel: Channel; mime: string; size: number; filename: string | null;
+  status: 'pendiente' | 'autorizada' | 'rechazada'; review_note: string | null; reviewed_by: string | null; reviewed_at: string | null;
+  created_at: string; contact_name: string | null;
+}
 export interface Toast { id: number; title: string; body: string; kind: 'cita' | 'urgente' | 'info'; contactId?: number; appointmentId?: number }
 
 export interface State {
@@ -57,6 +63,7 @@ export interface State {
   conversations: Conversation[];
   contacts: Contact[];
   appointments: Appointment[];
+  orders: Order[];
   agenda: AgendaConfig | null;
   dialog: DialogState | null;
   apptFlash: Record<number, number>; // cita → marca de tiempo del último cambio
@@ -74,7 +81,7 @@ export interface State {
 }
 
 let state: State = {
-  ready: false, user: null, metrics: null, conversations: [], contacts: [], appointments: [], agenda: null, dialog: null, apptFlash: {}, events: [],
+  ready: false, user: null, metrics: null, conversations: [], contacts: [], appointments: [], orders: [], agenda: null, dialog: null, apptFlash: {}, events: [],
   messages: {}, typing: {}, wa: { status: 'desconectado', qr: null, phone_masked: null, error: null }, waCloud: { status: 'desconectado' },
   hasApiKey: false, demoRunning: false, clinic: { name: 'Kinesia Palermo', assistant: 'Vera' },
   toasts: [], flash: {}, connected: false,
@@ -216,6 +223,12 @@ function connectSocket() {
   });
   socket.on('appointment:updated', (a: Appointment) =>
     setState((s) => ({ appointments: upsert(s.appointments, a), apptFlash: { ...s.apptFlash, [a.id]: Date.now() } })));
+  socket.on('order:new', (o: Order) => {
+    setState((s) => ({ orders: upsert(s.orders, o, 'created_at') }));
+    chime();
+    pushToast({ kind: 'info', title: 'Orden médica para revisar', body: `${o.contact_name ?? 'Un paciente'} mandó su orden (${o.mime === 'application/pdf' ? 'PDF' : 'foto'})`, contactId: o.contact_id });
+  });
+  socket.on('order:updated', (o: Order) => setState((s) => ({ orders: upsert(s.orders, o, 'created_at') })));
   socket.on('agenda:config', (agenda: AgendaConfig) => setState({ agenda }));
   socket.on('metrics:updated', (m: Metrics) => setState({ metrics: m }));
   socket.on('wa:status', (wa: WaState) => setState({ wa }));

@@ -78,6 +78,23 @@ export async function fallbackTurn(messages, contact, s) {
   const precio = (n) => s.servicios.find((x) => norm(x.nombre).includes(n))?.precio;
   const pesos = (n) => money(precio(n));
 
+  // Orden médica (foto o PDF): el aviso lo pone el servidor en la conversación.
+  if (lastRaw.startsWith('[Orden médica enviada')) {
+    return {
+      reply: isEnglish(contact.language)
+        ? "Thanks! We've received your medical order. The clinic will review it and let you know here once it's authorised."
+        : '¡Gracias! Recibimos tu orden médica. El centro la revisa y te avisamos por acá cuando esté autorizada.',
+      tools,
+    };
+  }
+  if (lastRaw.startsWith('[Mandó un archivo')) {
+    const why = lastRaw.match(/no se pudo guardar: (.+)\]$/)?.[1];
+    return {
+      reply: `No pude guardar ese archivo${why ? `: ${why.replace(/\.$/, '')}` : ''}. Mandame la orden médica como foto o PDF de hasta 8 MB, por favor.`,
+      tools,
+    };
+  }
+
   const en = isEnglish(contact.language) || (has(t, ENGLISH) && !has(t, ['hola']));
   const bookingContext =
     has(t, BOOK_WORDS) ||
@@ -189,7 +206,7 @@ export async function fallbackTurn(messages, contact, s) {
     tools.push(['actualizar_contacto', { etiquetas: tagsFor(t, contact.tags) }]);
     tools.push(['mover_etapa', { etapa: 'interesado' }]);
     return {
-      reply: `Trabajamos con ${s.mutuas.join(', ')}. ${s.mutuas_nota ?? ''} ¿Te busco un turno?`,
+      reply: `Trabajamos con ${s.mutuas.join(', ')}. ${s.mutuas_nota ?? ''} Podés mandarnos por acá una foto o un PDF de la orden médica${contact.channel === 'web' ? ' (con el clip, al lado de donde escribís)' : ''}. ¿Te busco un turno?`,
       tools,
     };
   }

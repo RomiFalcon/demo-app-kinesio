@@ -9,6 +9,7 @@
 import makeWASocket, {
   Browsers,
   DisconnectReason,
+  downloadMediaMessage,
   fetchLatestBaileysVersion,
   fetchLatestWaWebVersion,
   isJidBroadcast,
@@ -54,8 +55,39 @@ export function publicState() {
   };
 }
 
+const unwrap = (message) => message?.ephemeralMessage?.message ?? message?.viewOnceMessage?.message ?? message;
+const toNum = (v) => (v && typeof v === 'object' && typeof v.toNumber === 'function' ? v.toNumber() : Number(v || 0));
+
+// Órdenes médicas: fotos y PDF. (Mismos límites que server/orders.js; se repiten acá para no
+// importar orders.js, que a su vez usa este canal para avisar.)
+const MEDIA_MAX_BYTES = 8 * 1024 * 1024;
+const MEDIA_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+
+// ¿El mensaje trae una foto o un PDF? null = no trae archivo.
+export function mediaOf(message) {
+  const m = unwrap(message);
+  if (m?.imageMessage) {
+    return { kind: 'foto', type: 'image', caption: m.imageMessage.caption || null, size: toNum(m.imageMessage.fileLength), filename: null };
+  }
+  const d = m?.documentMessage ?? m?.documentWithCaptionMessage?.message?.documentMessage;
+  if (d) {
+    if (!MEDIA_TYPES.includes(d.mimetype)) return { unsupported: true };
+    return { kind: d.mimetype === 'application/pdf' ? 'PDF' : 'foto', type: 'document', caption: d.caption || null, size: toNum(d.fileLength), filename: d.fileName ?? null };
+  }
+  return null;
+}
+
+// Descarga el archivo de un mensaje (solo se llama para números permitidos, después del filtro).
+async function downloadMedia(msg, media) {
+  if (media.size > MEDIA_MAX_BYTES) throw new Error('El archivo pesa más de 8 MB.');
+  if (!sock) throw new Error('WhatsApp no está conectado');
+  const buf = await downloadMediaMessage(msg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+  if (buf.length > MEDIA_MAX_BYTES) throw new Error('El archivo pesa más de 8 MB.');
+  return buf;
+}
+
 function textOf(message) {
-  const m = message?.ephemeralMessage?.message ?? message?.viewOnceMessage?.message ?? message;
+  const m = unwrap(message);
   return (
     m?.conversation ??
     m?.extendedTextMessage?.text ??
@@ -96,16 +128,22 @@ export function processUpsert({ messages, type }, deliver = onIncoming) {
       noteIgnored();
       continue;
     }
-    const text = textOf(msg.message);
+    const base = { channel: 'whatsapp', externalId: jid, phone, pushName: msg.pushName ?? null };
+    const media = mediaOf(msg.message);
+    if (media && !media.unsupported) {
+      // Foto o PDF (orden médica): se descarga recién cuando lo pide quien la guarda.
+      delivered += 1;
+      deliver?.({
+        ...base,
+        text: media.caption,
+        media: { kind: media.kind, size: media.size, filename: media.filename, download: () => downloadMedia(msg, media) },
+      });
+      continue;
+    }
+    const text = media?.unsupported ? '[Mandó un archivo que no es foto ni PDF]' : textOf(msg.message);
     if (!text) continue;
     delivered += 1;
-    deliver?.({
-      channel: 'whatsapp',
-      externalId: jid,
-      phone,
-      pushName: msg.pushName ?? null,
-      text,
-    });
+    deliver?.({ ...base, text });
   }
   return delivered;
 }

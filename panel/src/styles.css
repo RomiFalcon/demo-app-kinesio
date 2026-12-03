@@ -643,3 +643,18 @@ button.cal__colhead:hover { background: var(--bg); }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 .detail__edit { margin-top: 8px; justify-self: start; display: inline-flex; gap: 6px; align-items: center; }
+
+/* ---------- Órdenes médicas ---------- */
+.orders { display: grid; gap: 8px; }
+.order { display: grid; grid-template-columns: 64px 1fr; gap: 12px; align-items: start; padding: 10px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--bg); }
+.order--pendiente { border-color: var(--clay); }
+.order__thumb { width: 64px; height: 64px; border-radius: var(--r-sm); overflow: hidden; background: var(--surface); display: grid; place-items: center; border: 1px solid var(--line); }
+.order__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.order__pdf { font: 700 13px/1 var(--font-sans); color: var(--clay); letter-spacing: .04em; }
+.order__body { display: grid; gap: 4px; min-width: 0; }
+.order__name { justify-self: start; font-weight: 600; }
+.order__status { justify-self: start; display: inline-flex; align-items: center; height: 20px; padding: 0 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; }
+.order__status--pendiente { background: var(--clay-soft); color: var(--clay); }
+.order__status--autorizada { background: var(--ok-soft); color: var(--ok); }
+.order__status--rechazada { background: var(--urgent-soft); color: var(--urgent); }
+.order__actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
